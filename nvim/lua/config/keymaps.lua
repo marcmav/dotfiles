@@ -18,6 +18,9 @@ vim.keymap.set("n", "<C-u>", "<C-u>zz")
 vim.keymap.set("n", "n", "nzzzv")
 vim.keymap.set("n", "N", "Nzzzv")
 
+-- close buffer with ctlr + backspace
+vim.keymap.set("n", "<C-Backspace>", "<leader>bd", { remap = true })
+
 -------------------------------------------------------
 -------------------------------------------------------
 
