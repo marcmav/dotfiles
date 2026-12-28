@@ -1,0 +1,10 @@
+# Per-machine files and secrets never belong in this public repo.
+*.local
+.env
+.env.*
+
+# Leftovers from editors and upgrades
+*.bak
+*.bak.*
+*.swp
+*~
