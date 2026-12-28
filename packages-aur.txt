@@ -1,0 +1,2 @@
+# Packages from the AUR, installed with yay by ./install.sh --packages.
+zsh-vi-mode

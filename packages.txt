@@ -1,0 +1,23 @@
+# Packages this setup uses, from the Arch repositories.
+# ./install.sh --packages installs whatever is missing.
+
+# Shell
+zsh
+zsh-completions
+zsh-autosuggestions
+zsh-syntax-highlighting
+
+# Terminal, font, multiplexer, editor
+alacritty
+ttf-iosevka-nerd
+tmux
+neovim
+
+# Used by the prompt, aliases and key bindings
+starship
+zoxide
+fzf
+eza
+bat
+jq
+wl-clipboard
