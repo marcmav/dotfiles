@@ -2,24 +2,8 @@
 ---------------------------GENERAL--------------------------
 ------------------------------------------------------------
 
-add 'how to install on readme'
-add install.sh file
 find a way to hide files on newtree without having to add '.' at the beginning of the file name
-
-create a bash script that automatically takes all the used firefox profiles and 
-takes its ID and add it on the script that symlinks to all firefox profiles the css configs.
 
 create the firefox js config file
 
 create a global alias for `rm` to `rm -i` just in case i accidently delete a file
-
-------------------------------------------------------------
-----------------------------NVIM----------------------------
-------------------------------------------------------------
-
-refactor nvim dotfiles, only what i changed should be on the repo, not the whole lazynvim source
-
-create the readme for nvim configs installation
-nvim/lua/config/autocmds.lua-keymaps.lua
-nvim/stylua.toml
-
