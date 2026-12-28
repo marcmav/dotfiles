@@ -132,29 +132,33 @@ mode and `❮` in normal and visual mode.
 | `v` `V` `Ctrl-V` | normal | Select characters, lines or a block |
 | `w` `b` `e` `0` `$` | normal, visual | Move |
 | `d` `c` `y` `p` | normal, visual | Delete, change, copy, paste |
+| `yy` or `Y` | normal | Copy the whole line |
 | `ci"` `diw` and so on | normal | Change or delete inside quotes, a word and so on |
 | `u` / `U` | normal | Undo / redo |
-| `k` | normal | Go up into the text already on screen (see below) |
+| `k` / `j` | normal | Go up or down into the text already on screen (see below) |
 | `.` | normal | Repeat the last change |
 | `vv` | normal | Open the command line in Neovim |
 | `gp` / `gP` | normal | Paste from the system clipboard |
 
-`y` copies inside zsh only. To copy to the system clipboard too, add
-`ZVM_SYSTEM_CLIPBOARD_ENABLED=true` above the `ZVM_INIT_MODE` line in `zsh/zshrc`.
+`y`, `yy` and `Y` copy to the system clipboard, and so do deletes and changes (`d`, `c`, `x`).
+`p` pastes the system clipboard, so it also works for text copied from the screen or another program.
 
 ### Copy text already on screen
 
-1. Press `jj`, then `k`. The cursor leaves the prompt and moves up into the printed text.
+1. Press `jj`, then `k`. The cursor leaves the prompt and goes to the start of the line above it.
+   `j` goes down instead.
 2. Go to the line with `j` and `k`. `Ctrl-U` and `Ctrl-D` jump further. Counts like `5k` only work in tmux.
 3. Press `v` to select characters or `V` for whole lines, then move to extend the selection.
 4. Press `y`. The text goes to the system clipboard and you are back at the prompt, in normal mode.
 
-Press `i` to come back without copying. In a command of several lines, `k` first moves up inside it.
+To copy one line, skip step 3 and press `Y` on it. `y` needs a selection.
 
-zsh can't reach text that is already printed, so `k` turns on the vi mode of the terminal itself:
-Alacritty's, or tmux's copy mode inside tmux. In Alacritty it does that by pressing `F20` for you with
-`wtype`. In other terminals, over ssh and in Neovim's terminal, `k` shows the previous command instead.
-`Up` always does.
+Press `i` to come back without copying. In a command of several lines, `j` and `k` first move inside it.
+
+zsh can't reach text that is already printed, so `j` and `k` turn on the vi mode of the terminal itself:
+Alacritty's, or tmux's copy mode inside tmux. In Alacritty they do that by pressing `F19`, `F20` or
+`F21` for you with `wtype`. In other terminals, over ssh and in Neovim's terminal, `k` and `j` go through
+the command history instead. `Up` and `Down` always do.
 
 ### Other keys
 
@@ -218,8 +222,10 @@ and `omarchy` completion. If Omarchy changes its versions, these don't follow.
 ## Alacritty and the font
 
 - Iosevka Nerd Font Mono, size 9, with no window decorations.
-- Colours come from the current Omarchy theme, so they change with it.
-- No shell is set, so Alacritty opens your login shell.
+- Colours come from the current Omarchy theme, so they change with it. Selected text swaps its colours
+  instead, because some themes make it unreadable.
+- It always opens zsh, whatever your login shell is, so zsh must be installed. To change that, edit
+  `shell` and `SHELL` in `alacritty.toml`.
 
 `omarchy font set "Font Name"` edits `alacritty.toml` and `fonts.conf` through the links. The change
 shows up in `git diff` here, ready to commit.
@@ -245,7 +251,7 @@ current folder.
 | `c` `r` `k` | New, rename, close window |
 | `C` `R` `K` | New, rename, close session |
 | `h` `v` `x` | New pane below, new pane to the right, close pane |
-| `[` | Copy mode: `v` or `V` selects, `y` copies, `i` leaves |
+| `[` | Copy mode: `v` or `V` selects, `y` copies, `Y` copies the line, `i` leaves |
 | `q` | Reload the config |
 
 tmux keeps the shell it started with. After switching to zsh, close every session so it starts again.
@@ -287,7 +293,8 @@ After creating a new profile, open it once and run `./install.sh` again.
 
 ## Undo or go back to bash
 
-Go back to bash, then log out and back in. Your bash files were never changed.
+Remove the `shell` and `SHELL` lines from `alacritty/alacritty.toml`, change the login shell, then
+log out and back in. Your bash files were never changed.
 
 ```sh
 chsh -s /usr/bin/bash
@@ -309,10 +316,14 @@ Copy anything you want to keep into the repo, then run `./install.sh` to restore
 
 **`zshrc: … is not installed`.** Run `./install.sh --packages`.
 
+**`y` on printed text copies nothing.** Select something with `v` or `V` first, or use `Y` for the whole
+line.
+
 **`k` in normal mode shows the previous command instead of moving up the screen.** That window isn't
 Alacritty or tmux. `omarchy default terminal` prints which terminal opens by default.
 
-**Terminals still open bash.** Log out and back in after `chsh`. Close every tmux session too.
+**Something still opens bash.** Alacritty opens zsh by itself. Other terminals follow the login shell,
+so log out and back in after `chsh`. Close every tmux session too.
 
 **A zsh change broke something.** `zsh -n ~/.zshrc` finds syntax errors, and `zsh -f` starts a shell
 without any config.

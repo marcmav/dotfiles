@@ -2,8 +2,10 @@ general.import = [ "~/.local/state/omarchy/current/theme/alacritty.toml" ]
 
 [env]
 TERM = "xterm-256color"
+SHELL = "/usr/bin/zsh" # for programs that open a shell themselves, such as tmux
 
 [terminal]
+shell = "/usr/bin/zsh" # whatever the login shell is
 osc52 = "CopyPaste"
 
 [font]
@@ -17,6 +19,11 @@ padding.x = 14
 padding.y = 14
 decorations = "None"
 
+# Selected text swaps its colors, so it stays readable in every theme.
+[colors.selection]
+text = "CellBackground"
+background = "CellForeground"
+
 [keyboard]
 bindings = [
 { key = "Insert", mods = "Shift", action = "Paste" },
@@ -25,11 +32,29 @@ bindings = [
 { key = "Return", mods = "Shift", chars = "\u001B[13;2u" },
 # Legacy encoding sends Alt+Shift+Return the same as Alt+Return; send CSI-u so tmux can match M-S-Enter.
 { key = "Return", mods = "Alt|Shift", chars = "\u001B[13;4u" },
-# Pressed by zsh when k is used in normal mode (see zsh/zshrc). It only ever turns vi mode on.
+# Pressed by zsh for j and k in normal mode (see zsh/zshrc). They only ever turn vi mode on.
+# F19 goes down a line, F20 up one, F21 up two, each to the start of the line.
+{ key = "F19", mode = "~Vi|~Search", action = "ToggleViMode" },
+{ key = "F19", mode = "~Vi|~Search", action = "Down" },
+{ key = "F19", mode = "~Vi|~Search", action = "First" },
 { key = "F20", mode = "~Vi|~Search", action = "ToggleViMode" },
+{ key = "F20", mode = "~Vi|~Search", action = "Up" },
+{ key = "F20", mode = "~Vi|~Search", action = "First" },
+{ key = "F21", mode = "~Vi|~Search", action = "ToggleViMode" },
+{ key = "F21", mode = "~Vi|~Search", action = "Up" },
+{ key = "F21", mode = "~Vi|~Search", action = "Up" },
+{ key = "F21", mode = "~Vi|~Search", action = "First" },
 # In vi mode, y copies the selection and goes back to the prompt.
 { key = "Y", mode = "Vi|~Search", action = "Copy" },
 { key = "Y", mode = "Vi|~Search", action = "ClearSelection" },
 { key = "Y", mode = "Vi|~Search", action = "ScrollToBottom" },
-{ key = "Y", mode = "Vi|~Search", action = "ToggleViMode" }
+{ key = "Y", mode = "Vi|~Search", action = "ToggleViMode" },
+# Shift+Y copies whole lines, with or without a selection. Going through a semantic
+# selection first turns any selection into lines, where ToggleLineSelection alone would clear one.
+{ key = "Y", mods = "Shift", mode = "Vi|~Search", action = "ToggleSemanticSelection" },
+{ key = "Y", mods = "Shift", mode = "Vi|~Search", action = "ToggleLineSelection" },
+{ key = "Y", mods = "Shift", mode = "Vi|~Search", action = "Copy" },
+{ key = "Y", mods = "Shift", mode = "Vi|~Search", action = "ClearSelection" },
+{ key = "Y", mods = "Shift", mode = "Vi|~Search", action = "ScrollToBottom" },
+{ key = "Y", mods = "Shift", mode = "Vi|~Search", action = "ToggleViMode" }
 ]

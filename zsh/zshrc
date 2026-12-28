@@ -105,6 +105,10 @@ unset _p
 
 ZVM_INIT_MODE=sourcing
 ZVM_VI_INSERT_ESCAPE_BINDKEY=jj   # leaves insert mode, as in Neovim; Esc still works
+ZVM_SYSTEM_CLIPBOARD_ENABLED=true # y, d, c and x also copy to the system clipboard
+# Text only: a copied image would otherwise be pasted as raw bytes.
+[[ -n $WAYLAND_DISPLAY ]] && (( $+commands[wl-paste] )) &&
+  ZVM_CLIPBOARD_PASTE_CMD='wl-paste --no-newline --type text'
 [[ -r /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh ]] &&
   source /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh
 
@@ -127,25 +131,66 @@ zvm_after_lazy_keybindings() {
   _bind_history_arrows vicmd
   bindkey -M vicmd 'U' zvm_vi_redo    # redo, as in Neovim
   bindkey -M vicmd 'k' _terminal_up
+  bindkey -M vicmd 'j' _terminal_down
+  bindkey -M vicmd 'p' _put_after
+  bindkey -M vicmd 'P' _put_before
+  bindkey -M visual 'p' _put_selection
+  bindkey -M visual 'P' _put_selection
 }
 
-# k in normal mode moves up out of the command line and into the text printed
-# above it. zsh can't reach that text, so the terminal's own vi mode takes over:
+# p and P paste the system clipboard, as in Neovim, so text copied from the
+# screen or another program works too. zsh-vi-mode alone only pastes what was
+# copied at the prompt.
+_clipboard_to_cutbuffer() {
+  local text
+  text=$(zvm_clipboard_get; print -n x)   # the x keeps a last newline
+  text=${text%x}
+  [[ -z $text || $text == $CUTBUFFER ]] && return
+  # Copied outside this prompt: a last newline would put it on a line of its own.
+  CUTBUFFER=${text%$'\n'}
+}
+_put_after()     { _clipboard_to_cutbuffer; zvm_vi_put_after }
+_put_before()    { _clipboard_to_cutbuffer; zvm_vi_put_before }
+_put_selection() { _clipboard_to_cutbuffer; zvm_vi_replace_selection }
+zle -N _put_after
+zle -N _put_before
+zle -N _put_selection
+
+# j and k in normal mode move out of the command line and into the text on the
+# screen. zsh can't reach that text, so the terminal's own vi mode takes over:
 # move with hjkl, select with v or V, copy with y, or press i to come back.
 _terminal_up() {
   if [[ $LBUFFER == *$'\n'* ]]; then
     zle up-line   # still inside a command of several lines
-  elif [[ -n $TMUX ]]; then
-    tmux copy-mode -t $TMUX_PANE \; send-keys -t $TMUX_PANE -X cursor-up
+    return
+  fi
+  # Starship starts the prompt with an empty line. Skip it, there's nothing to copy.
+  local -i lines=1
+  [[ ${(%%)PROMPT} == $'\n'* ]] && lines=2
+  _terminal_vi_mode F$(( 19 + lines )) cursor-up $lines || zle up-line-or-history
+}
+_terminal_down() {
+  if [[ $RBUFFER == *$'\n'* ]]; then
+    zle down-line
+    return
+  fi
+  _terminal_vi_mode F19 cursor-down 1 || zle down-line-or-history
+}
+# Usage: _terminal_vi_mode <key for Alacritty> <tmux command> <times>
+_terminal_vi_mode() {
+  if [[ -n $TMUX ]]; then
+    tmux copy-mode -t $TMUX_PANE \; send-keys -t $TMUX_PANE -N $3 -X $2 \; \
+      send-keys -t $TMUX_PANE -X start-of-line
   elif [[ -n $ALACRITTY_WINDOW_ID && -n $WAYLAND_DISPLAY && -z $NVIM ]] &&
     (( $+commands[wtype] )); then
-    # Alacritty can only be told by a key press. F20 is set in alacritty.toml.
-    wtype -k F20 -k k
+    # Alacritty can only be told by a key press. The keys are set in alacritty.toml.
+    wtype -k $1
   else
-    zle up-line-or-history
+    return 1
   fi
 }
 zle -N _terminal_up
+zle -N _terminal_down
 
 bindkey -M viins '^[[Z' reverse-menu-complete   # Shift-Tab
 bindkey -M viins '^[[H' beginning-of-line       # Home
