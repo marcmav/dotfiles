@@ -104,6 +104,7 @@ done
 unset _p
 
 ZVM_INIT_MODE=sourcing
+ZVM_VI_INSERT_ESCAPE_BINDKEY=jj   # leaves insert mode, as in Neovim; Esc still works
 [[ -r /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh ]] &&
   source /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh
 
@@ -124,8 +125,27 @@ _bind_history_arrows viins
 # Normal-mode keys are set up the first time you press Esc.
 zvm_after_lazy_keybindings() {
   _bind_history_arrows vicmd
-  bindkey -M vicmd '^R' zvm_vi_redo   # fzf takes this key; give redo back
+  bindkey -M vicmd 'U' zvm_vi_redo    # redo, as in Neovim
+  bindkey -M vicmd 'k' _terminal_up
 }
+
+# k in normal mode moves up out of the command line and into the text printed
+# above it. zsh can't reach that text, so the terminal's own vi mode takes over:
+# move with hjkl, select with v or V, copy with y, or press i to come back.
+_terminal_up() {
+  if [[ $LBUFFER == *$'\n'* ]]; then
+    zle up-line   # still inside a command of several lines
+  elif [[ -n $TMUX ]]; then
+    tmux copy-mode -t $TMUX_PANE \; send-keys -t $TMUX_PANE -X cursor-up
+  elif [[ -n $ALACRITTY_WINDOW_ID && -n $WAYLAND_DISPLAY && -z $NVIM ]] &&
+    (( $+commands[wtype] )); then
+    # Alacritty can only be told by a key press. F20 is set in alacritty.toml.
+    wtype -k F20 -k k
+  else
+    zle up-line-or-history
+  fi
+}
+zle -N _terminal_up
 
 bindkey -M viins '^[[Z' reverse-menu-complete   # Shift-Tab
 bindkey -M viins '^[[H' beginning-of-line       # Home

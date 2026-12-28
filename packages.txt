@@ -21,3 +21,4 @@ eza
 bat
 jq
 wl-clipboard
+wtype

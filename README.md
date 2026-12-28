@@ -43,17 +43,24 @@ Start from a working Omarchy install.
    ./install.sh
    ```
 
-4. **Make zsh your login shell**, then log out and back in.
+4. **Make Alacritty your default terminal.** Omarchy opens foot otherwise, which has no vi mode for
+   [copying text on screen](#copy-text-already-on-screen).
+
+   ```sh
+   omarchy default terminal alacritty
+   ```
+
+5. **Make zsh your login shell**, then log out and back in.
 
    ```sh
    chsh -s /usr/bin/zsh
    ```
 
-5. **Finish the parts a script can't do:**
+6. **Finish the parts a script can't do:**
    - Turn on the Firefox theme: see [Firefox](#firefox-and-librewolf).
    - Add the Neovim language extras: see [Neovim](#neovim).
 
-6. **Check the result.**
+7. **Check the result.**
 
    ```sh
    ./install.sh --check
@@ -119,19 +126,35 @@ mode and `❮` in normal and visual mode.
 
 | Key | Mode | What it does |
 | --- | --- | --- |
-| `Esc` | insert, visual | Go to normal mode |
+| `jj` or `Esc` | insert | Go to normal mode |
+| `Esc` | visual | Go to normal mode |
 | `i` `a` `I` `A` | normal | Go back to insert mode |
 | `v` `V` `Ctrl-V` | normal | Select characters, lines or a block |
 | `w` `b` `e` `0` `$` | normal, visual | Move |
 | `d` `c` `y` `p` | normal, visual | Delete, change, copy, paste |
 | `ci"` `diw` and so on | normal | Change or delete inside quotes, a word and so on |
-| `u` / `Ctrl-R` | normal | Undo / redo |
+| `u` / `U` | normal | Undo / redo |
+| `k` | normal | Go up into the text already on screen (see below) |
 | `.` | normal | Repeat the last change |
 | `vv` | normal | Open the command line in Neovim |
 | `gp` / `gP` | normal | Paste from the system clipboard |
 
 `y` copies inside zsh only. To copy to the system clipboard too, add
 `ZVM_SYSTEM_CLIPBOARD_ENABLED=true` above the `ZVM_INIT_MODE` line in `zsh/zshrc`.
+
+### Copy text already on screen
+
+1. Press `jj`, then `k`. The cursor leaves the prompt and moves up into the printed text.
+2. Go to the line with `j` and `k`. `Ctrl-U` and `Ctrl-D` jump further. Counts like `5k` only work in tmux.
+3. Press `v` to select characters or `V` for whole lines, then move to extend the selection.
+4. Press `y`. The text goes to the system clipboard and you are back at the prompt, in normal mode.
+
+Press `i` to come back without copying. In a command of several lines, `k` first moves up inside it.
+
+zsh can't reach text that is already printed, so `k` turns on the vi mode of the terminal itself:
+Alacritty's, or tmux's copy mode inside tmux. In Alacritty it does that by pressing `F20` for you with
+`wtype`. In other terminals, over ssh and in Neovim's terminal, `k` shows the previous command instead.
+`Up` always does.
 
 ### Other keys
 
@@ -140,7 +163,7 @@ mode and `❮` in normal and visual mode.
 | `Up` / `Down` | Search history for commands starting with what you typed |
 | `Right` or `End` | Accept the grey suggestion |
 | `Tab` / `Shift-Tab` | Complete, then move through the menu |
-| `Ctrl-R` | Search history with fzf (insert mode) |
+| `Ctrl-R` | Search history with fzf |
 | `Ctrl-T` | Pick a file with fzf |
 | `Alt-C` | Pick a folder with fzf and go there |
 | `Ctrl-Left` / `Ctrl-Right` | Move by word |
@@ -222,7 +245,7 @@ current folder.
 | `c` `r` `k` | New, rename, close window |
 | `C` `R` `K` | New, rename, close session |
 | `h` `v` `x` | New pane below, new pane to the right, close pane |
-| `[` | Copy mode: `v` selects, `y` copies |
+| `[` | Copy mode: `v` or `V` selects, `y` copies, `i` leaves |
 | `q` | Reload the config |
 
 tmux keeps the shell it started with. After switching to zsh, close every session so it starts again.
@@ -285,6 +308,9 @@ link with a normal file. `./install.sh --check` marks it `not-link` and prints a
 Copy anything you want to keep into the repo, then run `./install.sh` to restore the link.
 
 **`zshrc: … is not installed`.** Run `./install.sh --packages`.
+
+**`k` in normal mode shows the previous command instead of moving up the screen.** That window isn't
+Alacritty or tmux. `omarchy default terminal` prints which terminal opens by default.
 
 **Terminals still open bash.** Log out and back in after `chsh`. Close every tmux session too.
 
