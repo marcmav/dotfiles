@@ -1,0 +1,6 @@
+# ~/.zprofile - read by zsh login shells, before ~/.zshrc.
+# Lives in the dotfiles repo as zsh/zprofile; ~/.zprofile is a symlink to it.
+# Counterpart of ~/.bash_profile, which only pulled in Omarchy's OMARCHY_PATH
+# and PATH setup. Hyprland is started by the login manager, not from here.
+[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] &&
+  source /usr/share/omarchy/default/bash/env-bootstrap

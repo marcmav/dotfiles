@@ -1,0 +1,258 @@
+# ~/.zshrc - read by interactive zsh shells.
+# Lives in the dotfiles repo as zsh/zshrc; ~/.zshrc is a symlink to it.
+
+# --- Environment and PATH ----------------------------------------------------
+# Omarchy's own files are sourced, not copied, so its updates still apply here.
+[[ -r /usr/share/omarchy/default/bash/env-bootstrap ]] &&
+  source /usr/share/omarchy/default/bash/env-bootstrap
+: ${OMARCHY_PATH:=/usr/share/omarchy}
+[[ -r $OMARCHY_PATH/default/bash/envs ]] && source $OMARCHY_PATH/default/bash/envs
+
+export EDITOR=nvim
+export SUDO_EDITOR=nvim
+
+# --- History -----------------------------------------------------------------
+HISTFILE=~/.zsh_history
+HISTSIZE=32768
+SAVEHIST=32768
+setopt share_history       # save as you go, shared between open terminals
+setopt hist_ignore_dups    # skip a command repeated straight after itself
+setopt hist_ignore_space   # skip commands that start with a space
+
+# --- Shell behaviour ---------------------------------------------------------
+setopt interactive_comments   # allow # comments at the prompt, like bash
+setopt no_nomatch             # pass unmatched globs through, like bash
+setopt no_hash_cmds           # look commands up each time, so mise can switch versions
+
+# --- Completion --------------------------------------------------------------
+# zsh-completions installs into site-functions, which is already in $fpath.
+autoload -Uz compinit add-zsh-hook
+zmodload zsh/complist
+[[ -d ${XDG_CACHE_HOME:-$HOME/.cache}/zsh ]] || mkdir -p ${XDG_CACHE_HOME:-$HOME/.cache}/zsh
+compinit -d ${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump
+
+setopt complete_in_word always_to_end
+LISTMAX=200
+zstyle ':completion:*' menu select
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(@s.:.)LS_COLORS}"
+# Offer the `omarchy` command rather than every omarchy-* program.
+zstyle ':completion:*:*:-command-:*:commands' ignored-patterns 'omarchy-*'
+
+# Omarchy only ships a bash completion, so ask bash for the candidates.
+_omarchy() {
+  local -a args found
+  args=("${(@Q)words}")
+  args[CURRENT]=''
+  found=("${(@f)$(bash -c '
+    source "$1/default/bash/completions"
+    COMP_CWORD=$2; shift 2; COMP_WORDS=("$@")
+    _omarchy_complete
+    printf "%s\n" "${COMPREPLY[@]}"
+  ' _ "$OMARCHY_PATH" $((CURRENT - 1)) "${args[@]}" 2>/dev/null)}")
+  found=(${found:#})
+  compadd -a found || _files
+}
+compdef _omarchy omarchy
+
+# --- Prompt ------------------------------------------------------------------
+PROMPT='%B%F{cyan}%2~ ❯%f%b '
+if [[ $TERM != dumb ]] && (( $+commands[starship] )); then
+  eval "$(starship init zsh)"
+fi
+
+# --- Tool hooks --------------------------------------------------------------
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+
+# Keep Omarchy's agent account commands ahead of whatever mise puts on PATH.
+_omarchy_agent_path_first() {
+  local rc=$?
+  emulate -L zsh
+  local dir=$HOME/.local/state/omarchy/agent-accounts/bin
+  [[ $path[1] == $dir ]] || path=($dir ${path:#$dir})
+  return rc
+}
+add-zsh-hook precmd _omarchy_agent_path_first
+add-zsh-hook chpwd _omarchy_agent_path_first
+_omarchy_agent_path_first
+
+# Set up on first use, because `try init` starts ruby.
+if (( $+commands[try] )); then
+  try() {
+    unfunction try
+    eval "$(SHELL=/usr/bin/zsh command try init ~/Work/tries)"
+    try "$@"
+  }
+fi
+
+# Window title: the name of the running command.
+_title_preexec() {
+  emulate -L zsh
+  local cmd=${1%%[[:space:]]*}
+  [[ -n $cmd ]] && print -rn -- $'\e]2;'${(V)cmd:t}$'\a'
+}
+[[ $TERM == (dumb|linux) ]] || add-zsh-hook preexec _title_preexec
+
+# --- Plugins and keys --------------------------------------------------------
+# Order matters: vi mode, then key bindings (vi mode would overwrite them),
+# then autosuggestions, with syntax highlighting last.
+for _p in zsh-vi-mode zsh-autosuggestions zsh-syntax-highlighting; do
+  [[ -d /usr/share/zsh/plugins/$_p ]] ||
+    print -u2 "zshrc: $_p is not installed (see the dotfiles README)"
+done
+unset _p
+
+ZVM_INIT_MODE=sourcing
+[[ -r /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh ]] &&
+  source /usr/share/zsh/plugins/zsh-vi-mode/zsh-vi-mode.plugin.zsh
+
+# Ctrl-R history, Ctrl-T files, Alt-C directories
+[[ -t 0 && -r /usr/share/fzf/key-bindings.zsh ]] && source /usr/share/fzf/key-bindings.zsh
+
+# Up/Down search history for what is already typed.
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+_bind_history_arrows() {
+  bindkey -M $1 '^[[A' up-line-or-beginning-search
+  bindkey -M $1 '^[OA' up-line-or-beginning-search
+  bindkey -M $1 '^[[B' down-line-or-beginning-search
+  bindkey -M $1 '^[OB' down-line-or-beginning-search
+}
+_bind_history_arrows viins
+# Normal-mode keys are set up the first time you press Esc.
+zvm_after_lazy_keybindings() {
+  _bind_history_arrows vicmd
+  bindkey -M vicmd '^R' zvm_vi_redo   # fzf takes this key; give redo back
+}
+
+bindkey -M viins '^[[Z' reverse-menu-complete   # Shift-Tab
+bindkey -M viins '^[[H' beginning-of-line       # Home
+bindkey -M viins '^[[F' end-of-line             # End
+bindkey -M viins '^[[3~' delete-char            # Delete
+bindkey -M viins '^[[1;5D' backward-word        # Ctrl-Left
+bindkey -M viins '^[[1;5C' forward-word         # Ctrl-Right
+
+[[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]] &&
+  source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+[[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] &&
+  source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+
+# --- Omarchy aliases and functions -------------------------------------------
+# Loaded after the plugins so aliases such as cd and ls can't alter their code.
+[[ -r $OMARCHY_PATH/default/bash/aliases ]] && source $OMARCHY_PATH/default/bash/aliases
+
+# These are written for bash. ksh emulation gives them bash's array numbering
+# and word splitting, and zsh applies it only while they run.
+for _f in $OMARCHY_PATH/default/bash/fns/*(N); do
+  emulate ksh -c 'source "$_f"'
+done
+unset _f
+
+# --- zsh versions of the bash-only functions ---------------------------------
+# These replace Omarchy's copies, so its later changes to them won't show up here.
+
+# Omarchy hooks this into PROMPT_COMMAND, which zsh doesn't have.
+if (( $+functions[_herdr_tab_name] )); then
+  add-zsh-hook precmd _herdr_tab_name
+  unset PROMPT_COMMAND
+fi
+
+# Bash's `read -p` prompt means something else in zsh.
+format-drive() {
+  emulate -L zsh
+  local confirm partition
+  if (( $# != 2 )); then
+    echo "Usage: format-drive <device> <name>"
+    echo "Example: format-drive /dev/sda 'My Stuff'"
+    echo "\nAvailable drives:"
+    lsblk -d -o NAME -n | awk '{print "/dev/"$1}'
+  elif ! [[ -b $1 ]]; then
+    echo "Error: $1 is not a block device."
+    return 1
+  else
+    echo "WARNING: This will completely erase all data on $1 and label it '$2'."
+    read -r "confirm?Are you sure you want to continue? (y/N): "
+
+    if [[ $confirm == [Yy] ]]; then
+      sudo wipefs -a "$1" || { echo "Error: failed to wipe $1."; return 1; }
+      sudo dd if=/dev/zero of="$1" bs=1M count=100 status=progress || { echo "Error: failed to zero $1."; return 1; }
+      sudo parted -s "$1" mklabel gpt mkpart primary 1MiB 100% set 1 msftdata on || { echo "Error: failed to partition $1."; return 1; }
+
+      if [[ $1 == *[0-9] ]]; then
+        partition="${1}p1"
+      else
+        partition="${1}1"
+      fi
+      sudo partprobe "$1" || true
+      sudo udevadm settle || true
+
+      if sudo mkfs.exfat -n "$2" "$partition"; then
+        echo "Drive $1 formatted as exFAT and labeled '$2'."
+      else
+        echo "Error: failed to format $partition as exFAT."
+        return 1
+      fi
+    fi
+  fi
+}
+
+# Uses bash's mapfile.
+lsw() {
+  emulate -L zsh
+  local pid i found=0
+  local -a args
+  for pid in ${(f)"$(pgrep -f 'rsw-watch ')"}; do
+    [[ -r /proc/$pid/cmdline ]] || continue
+    args=("${(@0)$(<"/proc/$pid/cmdline")}")
+    for (( i = 1; i + 2 <= $#args; i++ )); do
+      if [[ $args[i] == rsw-watch ]]; then
+        echo "$pid: $args[i+1] -> $args[i+2]"
+        found=1
+        break
+      fi
+    done
+  done
+  (( found )) || echo "No active watches"
+}
+
+# True for an ssh session with a destination and no remote command, which is
+# what Omarchy's ssh wrapper may safely reconnect. Uses bash-only substrings.
+_ssh_interactive() {
+  emulate -L zsh
+  local value_opts="BbcDEeFIiJLlmOoPpQRSWw"
+  local arg letters i dest="" opts_done="" resolved
+  local -a ssh_args=("$@")
+
+  while (( $# )); do
+    arg=$1
+    shift
+    if [[ -z $opts_done && $arg == "--" ]]; then
+      opts_done=1
+    elif [[ -z $opts_done && $arg == -?* ]]; then
+      letters=${arg#-}
+      for (( i = 1; i <= $#letters; i++ )); do
+        if [[ $value_opts == *"$letters[i]"* ]]; then
+          # -p2222 carries its value; -p 2222 uses the next argument.
+          (( i == $#letters && $# > 0 )) && shift
+          break
+        fi
+      done
+    elif [[ -z $dest ]]; then
+      dest=$arg
+    else
+      return 1
+    fi
+  done
+  [[ -n $dest ]] || return 1
+
+  # A RemoteCommand from the ssh config must not be run again either.
+  resolved=$(command ssh -G "${ssh_args[@]}" 2>/dev/null) || return 1
+  ! grep -i '^remotecommand ' <<<"$resolved" | grep -qvi '^remotecommand none$'
+}
+
+# --- This machine only -------------------------------------------------------
+# Untracked, for secrets and per-machine settings. The repo is public.
+[[ -r ~/.zshrc.local ]] && source ~/.zshrc.local
+return 0
